@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>WinTrade Premium Mini App</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        :root {
+            --bg-dark: #121824;
+            --card-dark: #1c2434;
+            --primary-neon: #00e676;
+            --secondary-neon: #ff3d00;
+            --text-white: #ffffff;
+            --text-gray: #8a99ad;
+            --tg-button: #2481cc;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background-color: var(--bg-dark);
+            color: var(--text-white);
+            margin: 0;
+            padding: 15px;
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        /* Top Header / Balance Section */
+        .header-card {
+            background: linear-gradient(135deg, #1e3c72, #2a5298);
+            border-radius: 16px;
+            padding: 20px;
+            text-align: center;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+            margin-bottom: 20px;
+        }
+
+        .balance-title {
+            font-size: 14px;
+            color: #cfd8dc;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .balance-amount {
+            font-size: 32px;
+            font-weight: bold;
+            margin: 10px 0;
+            color: var(--primary-neon);
+        }
+
+        /* Navigation Tabs */
+        .tab-container {
+            display: flex;
+            justify-content: space-around;
+            background-color: var(--card-dark);
+            border-radius: 12px;
+            padding: 8px;
+            margin-bottom: 20px;
+        }
+
+        .tab-btn {
+            background: none;
+            border: none;
+            color: var(--text-gray);
+            font-size: 15px;
+            font-weight: bold;
+            padding: 10px 20px;
+            cursor: pointer;
+            border-radius: 8px;
+            transition: 0.3s;
+        }
+
+        .tab-btn.active {
+            background-color: var(--primary-neon);
+            color: var(--bg-dark);
+        }
+
+        /* Content Sections */
+        .section {
+            display: none;
+        }
+
+        .section.active {
+            display: block;
+        }
+
+        /* Task & Withdraw Cards */
+        .card {
+            background-color: var(--card-dark);
+            border-radius: 14px;
+            padding: 15px;
+            margin-bottom: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-left: 4px solid var(--primary-neon);
+        }
+
+        .card.withdraw-card {
+            border-left: 4px solid #ffb300;
+        }
+
+        .card-info h4 {
+            margin: 0 0 5px 0;
+            font-size: 16px;
+        }
+
+        .card-info p {
+            margin: 0;
+            font-size: 13px;
+            color: var(--text-gray);
+        }
+
+        .action-btn {
+            background-color: var(--tg-button);
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .action-btn.claim-btn {
+            background-color: var(--primary-neon);
+            color: var(--bg-dark);
+        }
+
+        /* Admin Floating Button */
+        #admin-panel-btn {
+            display: none;
+            background: #ff3d00;
+            color: white;
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 50px;
+            font-weight: bold;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+            z-index: 999;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header-card">
+        <div class="balance-title">Trading Wallet Balance</div>
+        <div class="balance-amount">₹<span id="user-balance">0.00</span></div>
+        <p style="margin:0; font-size:13px;" id="welcome-text">Loading User...</p>
+    </div>
+
+    <div class="tab-container">
+        <button class="tab-btn active" onclick="switchTab(event, 'tasks')">Tasks</button>
+        <button class="tab-btn" onclick="switchTab(event, 'withdraw')">Withdraw</button>
+        <button class="tab-btn" onclick="switchTab(event, 'channels')">Channels</button>
+    </div>
+
+    <div id="tasks-section" class="section active">
+        <div id="tasks-list">
+            <p style="text-align:center; color:var(--text-gray);">Loading tasks...</p>
+        </div>
+    </div>
+
+    <div id="withdraw-section" class="section">
+        <div id="withdraw-list">
+            </div>
+    </div>
+
+    <div id="channels-section" class="section">
+        <h3 style="margin-top:0;">Mandatory Channels to Join</h3>
+        <div id="channels-list">
+            </div>
+    </div>
+
+    <button id="admin-panel-btn" onclick="openAdminModal()">⚙️ Admin Panel</button>
+
+    <script>
+        // Tab Switching Logic
+        function switchTab(event, tabName) {
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+            document.querySelectorAll('.section').forEach(sec => sec.classList.remove('active'));
+            
+            event.currentTarget.classList.add('active');
+            document.getElementById(`${tabName}-section`).classList.add('active');
+        }
+
+        // Initialize Telegram WebApp SDK
+        const tg = window.Telegram.WebApp;
+        tg.expand();
+        tg.ready();
+
+        // Sample Admin Check (Replace with your TG ID)
+        const ADMIN_ID = 123456789; 
+        
+        if (tg.initDataUnsafe && tg.initDataUnsafe.user) {
+            const user = tg.initDataUnsafe.user;
+            document.getElementById('welcome-text').innerText = `Trader: ${user.first_name} (${user.id})`;
+            
+            if (user.id === ADMIN_ID) {
+                document.getElementById('admin-panel-btn').style.display = 'block';
+            }
+        }
+    </script>
+</body>
+</html>
